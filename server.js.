@@ -1,0 +1,45 @@
+const express = require("express");
+const http = require("http");
+const { Server } = require("socket.io");
+
+const app = express();
+const server = http.createServer(app);
+
+const io = new Server(server, {
+  cors: { origin: "*" }
+});
+
+const players = {};
+
+app.get("/", (req, res) => {
+  res.send("Servidor do jogo funcionando!");
+});
+
+io.on("connection", (socket) => {
+  socket.emit("current_players", players);
+
+  socket.on("player_join", (data) => {
+    players[socket.id] = data || {};
+    socket.broadcast.emit("player_joined", {
+      id: socket.id,
+      data: players[socket.id]
+    });
+  });
+
+  socket.on("player_move", (data) => {
+    if (!players[socket.id]) return;
+    players[socket.id] = data || {};
+    socket.broadcast.emit("update_player", {
+      id: socket.id,
+      data: players[socket.id]
+    });
+  });
+
+  socket.on("disconnect", () => {
+    delete players[socket.id];
+    socket.broadcast.emit("remove_player", socket.id);
+  });
+});
+
+const PORT = process.env.PORT || 3000;
+server.listen(PORT, "0.0.0.0");
